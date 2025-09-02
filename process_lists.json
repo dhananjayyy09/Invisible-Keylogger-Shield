@@ -1,0 +1,28 @@
+{
+    "whitelist": [
+        "msedge.exe",
+        "services.exe",
+        "explorer.exe",
+        "python.exe",
+        "cmd.exe",
+        "code.exe",
+        "winlogon.exe",
+        "chrome.exe",
+        "wininit.exe",
+        "notepad.exe",
+        "firefox.exe",
+        "powershell.exe",
+        "csrss.exe",
+        "svchost.exe"
+    ],
+    "blacklist": [
+        "monitor.exe",
+        "track.exe",
+        "logger.exe",
+        "kl.exe",
+        "spy.exe",
+        "capture.exe",
+        "keylogger.exe"
+    ],
+    "last_updated": "2025-05-20T22:14:00.145387"
+}

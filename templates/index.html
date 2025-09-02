@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Keylogger Shield</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #1a1c20 0%, #2d3748 100%);
+        }
+        .card {
+            backdrop-filter: blur(10px);
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        .process-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .process-item {
+            transition: all 0.3s ease;
+        }
+        .process-item:hover {
+            transform: translateX(5px);
+        }
+        .threat-score {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        .button-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+        .dashboard-section {
+            display: none;
+        }
+        .dashboard-section.active {
+            display: block;
+        }
+        .tab-button {
+            transition: all 0.3s ease;
+        }
+        .tab-button.active {
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen text-white">
+    <div class="container mx-auto px-4 py-8">
+        <header class="text-center mb-12">
+            <h1 class="text-4xl font-bold mb-2">🔒 Keylogger Shield</h1>
+            <p class="text-gray-300">Protect your system from keyloggers in real-time</p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Status Card -->
+            <div class="card rounded-lg p-6 shadow-lg">
+                <h2 class="text-2xl font-semibold mb-4">System Status</h2>
+                <div id="status" class="text-3xl font-bold mb-4">Checking...</div>
+                <div id="monitoringStatus" class="text-sm text-gray-300 mb-4">Monitoring Status: Inactive</div>
+                <div class="button-group">
+                    <button id="startBtn" class="bg-green-500 hover:bg-green-600 text-white px-6 py-2 rounded-lg transition-colors">
+                        Start Monitoring
+                    </button>
+                    <button id="stopBtn" class="bg-red-500 hover:bg-red-600 text-white px-6 py-2 rounded-lg transition-colors" disabled>
+                        Stop Monitoring
+                    </button>
+                    <button id="demoBtn" class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-2 rounded-lg transition-colors">
+                        Start Demo Mode
+                    </button>
+                    <button id="dashboardBtn" class="bg-purple-500 hover:bg-purple-600 text-white px-6 py-2 rounded-lg transition-colors">
+                        Open Dashboard
+                    </button>
+                </div>
+            </div>
+
+            <!-- Stats Card -->
+            <div class="card rounded-lg p-6 shadow-lg">
+                <h2 class="text-2xl font-semibold mb-4">Statistics</h2>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="text-center">
+                        <div class="text-3xl font-bold" id="totalProcesses">0</div>
+                        <div class="text-gray-300">Total Processes</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-3xl font-bold" id="suspiciousCount">0</div>
+                        <div class="text-gray-300">Suspicious Processes</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard Section -->
+        <div id="dashboardSection" class="dashboard-section mt-8">
+            <!-- Dashboard Tabs -->
+            <div class="flex space-x-4 mb-6">
+                <button class="tab-button active px-4 py-2 rounded-lg" data-tab="processes">Process Monitor</button>
+                <button class="tab-button px-4 py-2 rounded-lg" data-tab="analytics">Analytics</button>
+                <button class="tab-button px-4 py-2 rounded-lg" data-tab="history">Detection History</button>
+            </div>
+
+            <!-- Process Monitor Tab -->
+            <div id="processesTab" class="dashboard-section active">
+                <div class="card rounded-lg p-6 shadow-lg">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-2xl font-semibold">Process Monitor</h2>
+                        <div class="flex space-x-2">
+                            <input type="text" id="processSearch" placeholder="Search processes..." 
+                                   class="bg-gray-800 text-white px-4 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <select id="processFilter" class="bg-gray-800 text-white px-4 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="all">All Processes</option>
+                                <option value="suspicious">Suspicious Only</option>
+                                <option value="safe">Safe Only</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="process-list" id="processList">
+                        <!-- Processes will be added here dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analytics Tab -->
+            <div id="analyticsTab" class="dashboard-section">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="card rounded-lg p-6 shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4">Threat Distribution</h2>
+                        <canvas id="threatChart"></canvas>
+                    </div>
+                    <div class="card rounded-lg p-6 shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4">Process Categories</h2>
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- History Tab -->
+            <div id="historyTab" class="dashboard-section">
+                <div class="card rounded-lg p-6 shadow-lg">
+                    <h2 class="text-2xl font-semibold mb-4">Detection History</h2>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full">
+                            <thead>
+                                <tr class="text-left">
+                                    <th class="px-4 py-2">Time</th>
+                                    <th class="px-4 py-2">Process</th>
+                                    <th class="px-4 py-2">Threat Level</th>
+                                    <th class="px-4 py-2">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyList">
+                                <!-- History items will be added here dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        let isMonitoring = false;
+        let isDemoMode = false;
+        let detectionHistory = [];
+        let threatChart = null;
+        let categoryChart = null;
+
+        // DOM Elements
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const demoBtn = document.getElementById('demoBtn');
+        const dashboardBtn = document.getElementById('dashboardBtn');
+        const statusDiv = document.getElementById('status');
+        const processList = document.getElementById('processList');
+        const totalProcesses = document.getElementById('totalProcesses');
+        const suspiciousCount = document.getElementById('suspiciousCount');
+        const dashboardSection = document.getElementById('dashboardSection');
+        const processSearch = document.getElementById('processSearch');
+        const processFilter = document.getElementById('processFilter');
+
+        // Tab Management
+        document.querySelectorAll('.tab-button').forEach(button => {
+            button.addEventListener('click', () => {
+                // Update active tab button
+                document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+                button.classList.add('active');
+
+                // Show corresponding section
+                const tabId = button.dataset.tab + 'Tab';
+                document.querySelectorAll('.dashboard-section').forEach(section => {
+                    section.classList.remove('active');
+                });
+                document.getElementById(tabId).classList.add('active');
+
+                // Initialize charts if analytics tab is selected
+                if (tabId === 'analyticsTab') {
+                    initializeCharts();
+                }
+            });
+        });
+
+        // Initialize Charts
+        function initializeCharts() {
+            if (threatChart) threatChart.destroy();
+            if (categoryChart) categoryChart.destroy();
+
+            // Threat Distribution Chart
+            const threatCtx = document.getElementById('threatChart').getContext('2d');
+            threatChart = new Chart(threatCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['System Processes', 'User Processes', 'Suspicious Processes', 'Safe Processes'],
+                    datasets: [{
+                        data: [0, 0, 0, 0],
+                        backgroundColor: ['#3b82f6', '#8b5cf6', '#ef4444', '#10b981']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: 'white'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Process Categories Chart
+            const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+            categoryChart = new Chart(categoryCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['System', 'User', 'Suspicious'],
+                    datasets: [{
+                        label: 'Process Count',
+                        data: [0, 0, 0],
+                        backgroundColor: ['#3b82f6', '#8b5cf6', '#ef4444']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                color: 'white'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                color: 'white'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Event Listeners
+        startBtn.addEventListener('click', () => {
+            socket.emit('start_monitoring');
+            isMonitoring = true;
+            updateButtonStates();
+        });
+
+        stopBtn.addEventListener('click', () => {
+            socket.emit('stop_monitoring');
+            isMonitoring = false;
+            updateButtonStates();
+        });
+
+        demoBtn.addEventListener('click', () => {
+            if (!isDemoMode) {
+                socket.emit('start_demo');
+                isDemoMode = true;
+                demoBtn.textContent = 'Stop Demo Mode';
+                demoBtn.classList.remove('bg-blue-500', 'hover:bg-blue-600');
+                demoBtn.classList.add('bg-yellow-500', 'hover:bg-yellow-600');
+            } else {
+                socket.emit('stop_demo');
+                isDemoMode = false;
+                demoBtn.textContent = 'Start Demo Mode';
+                demoBtn.classList.remove('bg-yellow-500', 'hover:bg-yellow-600');
+                demoBtn.classList.add('bg-blue-500', 'hover:bg-blue-600');
+            }
+        });
+
+        dashboardBtn.addEventListener('click', () => {
+            dashboardSection.style.display = dashboardSection.style.display === 'none' ? 'block' : 'none';
+            if (dashboardSection.style.display === 'block') {
+                initializeCharts();
+            }
+        });
+
+        processSearch.addEventListener('input', filterProcesses);
+        processFilter.addEventListener('change', filterProcesses);
+
+        function updateButtonStates() {
+            startBtn.disabled = isMonitoring;
+            stopBtn.disabled = !isMonitoring;
+        }
+
+        // Socket Events
+        socket.on('status_update', (data) => {
+            if (data.status === 'safe') {
+                statusDiv.textContent = '✅ System Safe';
+                statusDiv.className = 'text-green-500 text-3xl font-bold mb-4';
+            }
+        });
+
+        socket.on('monitoring_status', (data) => {
+            const monitoringStatus = document.getElementById('monitoringStatus');
+            if (data.active) {
+                monitoringStatus.textContent = `Monitoring Status: Active (Last update: ${new Date().toLocaleTimeString()})`;
+                monitoringStatus.className = 'text-sm text-green-300 mb-4';
+            } else {
+                monitoringStatus.textContent = 'Monitoring Status: Inactive';
+                monitoringStatus.className = 'text-sm text-gray-300 mb-4';
+            }
+        });
+
+        socket.on('keylogger_detected', (data) => {
+            statusDiv.textContent = `⚠️ Keylogger Detected: ${data.name}`;
+            statusDiv.className = 'text-red-500 text-3xl font-bold mb-4';
+            
+            // Add to detection history
+            detectionHistory.unshift({
+                time: new Date().toLocaleTimeString(),
+                process: data.name,
+                threatLevel: 'High',
+                action: 'Detected'
+            });
+            updateHistoryList();
+        });
+
+        socket.on('demo_status', (data) => {
+            if (data.status === 'started') {
+                statusDiv.textContent = '🎮 Demo Mode Active';
+                statusDiv.className = 'text-blue-500 text-3xl font-bold mb-4';
+            } else if (data.status === 'stopped') {
+                statusDiv.textContent = '✅ Demo Mode Stopped';
+                statusDiv.className = 'text-green-500 text-3xl font-bold mb-4';
+            }
+        });
+
+        socket.on('processes_update', (data) => {
+            const processes = data.processes;
+            totalProcesses.textContent = processes.length;
+            suspiciousCount.textContent = processes.filter(p => p.score > 0).length;
+
+            updateProcessList(processes);
+            updateCharts(processes);
+        });
+
+        function updateProcessList(processes) {
+            const searchTerm = processSearch.value.toLowerCase();
+            const filterValue = processFilter.value;
+
+            const filteredProcesses = processes.filter(process => {
+                const matchesSearch = process.name.toLowerCase().includes(searchTerm);
+                const matchesFilter = filterValue === 'all' ||
+                    (filterValue === 'suspicious' && process.score > 0) ||
+                    (filterValue === 'safe' && process.score === 0);
+                return matchesSearch && matchesFilter;
+            });
+
+            processList.innerHTML = filteredProcesses
+                .sort((a, b) => b.score - a.score)
+                .map(process => `
+                    <div class="process-item flex items-center justify-between p-4 mb-2 bg-gray-800 rounded-lg">
+                        <div>
+                            <div class="font-semibold">${process.name}</div>
+                            <div class="text-sm text-gray-400">PID: ${process.pid}</div>
+                            <div class="text-sm text-gray-400">
+                                CPU: ${process.cpu_percent.toFixed(1)}% | 
+                                Memory: ${process.memory_percent.toFixed(1)}%
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-4">
+                            <div class="threat-score ${getThreatScoreClass(process.score)}">
+                                ${process.score}
+                            </div>
+                            ${process.score > 0 ? `
+                                <button onclick="terminateProcess(${process.pid})" 
+                                        class="bg-red-500 hover:bg-red-600 text-white px-4 py-1 rounded-lg transition-colors">
+                                    Terminate
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `).join('');
+        }
+
+        function updateCharts(processes) {
+            if (!threatChart || !categoryChart) return;
+
+            // Update Threat Distribution
+            const systemProcesses = processes.filter(p => p.name.toLowerCase().includes('system')).length;
+            const userProcesses = processes.filter(p => !p.name.toLowerCase().includes('system')).length;
+            const suspiciousProcesses = processes.filter(p => p.score > 0).length;
+            const safeProcesses = processes.filter(p => p.score === 0).length;
+
+            threatChart.data.datasets[0].data = [systemProcesses, userProcesses, suspiciousProcesses, safeProcesses];
+            threatChart.update();
+
+            // Update Process Categories
+            const systemProcessesCount = processes.filter(p => p.name.toLowerCase().includes('system')).length;
+            const userProcessesCount = processes.filter(p => !p.name.toLowerCase().includes('system')).length;
+            const suspiciousProcessesCount = processes.filter(p => p.score > 0).length;
+
+            categoryChart.data.datasets[0].data = [systemProcessesCount, userProcessesCount, suspiciousProcessesCount];
+            categoryChart.update();
+        }
+
+        function updateHistoryList() {
+            const historyList = document.getElementById('historyList');
+            historyList.innerHTML = detectionHistory
+                .slice(0, 10) // Show only last 10 entries
+                .map(entry => `
+                    <tr class="border-t border-gray-700">
+                        <td class="px-4 py-2">${entry.time}</td>
+                        <td class="px-4 py-2">${entry.process}</td>
+                        <td class="px-4 py-2">
+                            <span class="px-2 py-1 rounded-full ${getThreatLevelClass(entry.threatLevel)}">
+                                ${entry.threatLevel}
+                            </span>
+                        </td>
+                        <td class="px-4 py-2">${entry.action}</td>
+                    </tr>
+                `).join('');
+        }
+
+        function getThreatScoreClass(score) {
+            if (score >= 8) return 'bg-red-500';
+            if (score >= 5) return 'bg-yellow-500';
+            return 'bg-green-500';
+        }
+
+        function getThreatLevelClass(level) {
+            switch (level.toLowerCase()) {
+                case 'high':
+                    return 'bg-red-500 text-white';
+                case 'medium':
+                    return 'bg-yellow-500 text-white';
+                case 'low':
+                    return 'bg-green-500 text-white';
+                default:
+                    return 'bg-gray-500 text-white';
+            }
+        }
+
+        function filterProcesses() {
+            const processes = Array.from(processList.children).map(item => ({
+                name: item.querySelector('.font-semibold').textContent,
+                pid: parseInt(item.querySelector('.text-gray-400').textContent.split(': ')[1]),
+                score: parseFloat(item.querySelector('.threat-score').textContent)
+            }));
+            updateProcessList(processes);
+        }
+
+        function terminateProcess(pid) {
+            socket.emit('terminate_process', { pid });
+            // Add to detection history
+            detectionHistory.unshift({
+                time: new Date().toLocaleTimeString(),
+                process: `Process ${pid}`,
+                threatLevel: 'High',
+                action: 'Terminated'
+            });
+            updateHistoryList();
+        }
+
+        socket.on('error', (data) => {
+            console.error('Error:', data.message);
+            statusDiv.textContent = `❌ Error: ${data.message}`;
+            statusDiv.className = 'text-red-500 text-3xl font-bold mb-4';
+        });
+    </script>
+</body>
+</html> 
